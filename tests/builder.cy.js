@@ -604,7 +604,9 @@ describe('A11yCoreBuilder', () => {
       // genuine 'cantTell' manual-review findings, which _logFindings()
       // logs too (same outcomes formatFailures() covers) but aren't this
       // test's concern.
-      new A11yCoreBuilder().reportOnly(['fail']).analyze().then((results) => {
+      // The fixture's controls don't aim at AAA's 44px targets, which core
+      // checks on more widgets since 1.18.
+      new A11yCoreBuilder().disableRules(['target-size-enhanced']).reportOnly(['fail']).analyze().then((results) => {
         // basic.html's known fails: button-name-present and img-alt-present,
         // both used elsewhere in this file.
         expect(results.checksResults, 'sanity check: basic.html has known fails').to.have.length(2);
@@ -647,7 +649,8 @@ describe('A11yCoreBuilder', () => {
       // actually empty, the same way the "no detectable violations" gate in
       // the consuming UI project's own clean-views spec only asserts on
       // 'fail', not 'cantTell'.
-      new A11yCoreBuilder().reportOnly(['fail']).analyze().then((results) => {
+      // As above: AAA's 44px targets are out of this fixture's scope.
+      new A11yCoreBuilder().disableRules(['target-size-enhanced']).reportOnly(['fail']).analyze().then((results) => {
         expect(results.checksResults, 'sanity check: well-formed.html has no fails').to.have.length(0);
         expect(logSpy.getCalls().filter((c) => c.args[0].name === 'surea11y error!')).to.have.length(0);
         expect(logSpy.getCalls().filter((c) => c.args[0].name === 'surea11y violation summary')).to.have.length(0);

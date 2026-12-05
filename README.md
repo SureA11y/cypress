@@ -260,6 +260,19 @@ By default `analyze()` returns every rule's outcome, including `pass`/`notApplic
 
 A result trimmed this way is no longer the whole scan to `@surea11y/core`'s reporters: JUnit counts one test per rule it finds, and EARL makes one assertion per rule. To keep a result small and still hand it to them, ask the engine for a compact one instead, with `.options({ output: { detail: 'findings' } })`: a rule that passed or did not apply keeps only its outcome, and every reporter reads it as the full result. An almost empty page's result goes from about 238 KB to 83 KB.
 
+
+### A gate that fails only on fails
+
+For a check that fails a build on any `fail` and nothing else, `.failGate()` leaves out the built-in rules `@surea11y/core` documents as never failing. The fails are the same, and the scan takes less time:
+
+```js
+new A11yCoreBuilder().failGate().reportOnly(['fail']).analyze().then((results) => {
+  expect(results.checksResults).to.have.length(0);
+});
+```
+
+The plugin works the list out in Node, from the scan's options and the packs given to `.withPacks()`, so register `@surea11y/cypress/plugin` in `setupNodeEvents`; without it, the scan runs every rule. Rules named with `.withRules()` still run, and the rules a pack or a custom rule changes are kept. `.plannedChecks()` lists what such a scan runs. Use it only for such a gate: the criteria the left-out rules check read as not evaluated in `rulesResults`, and their `cantTell` findings are gone. It needs `@surea11y/core` 1.19 or later; with an older core, or a pack named only by string in `.options({ packs })`, the scan runs every rule.
+
 ### Getting a live element, not just a selector string
 
 ```js

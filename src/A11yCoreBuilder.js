@@ -18,6 +18,7 @@ const { evidenceState } = core;
 const TASK = 'surea11y:packScript';
 const PLANNED_TASK = 'surea11y:planned';
 const HOW_TO_CHECK_TASK = 'surea11y:howToCheck';
+const FAIL_GATE_TASK = 'surea11y:failGate';
 const PLUGIN_KEY = 'surea11yPlugin';
 const {
   A11yCoreBuilderBase,
@@ -397,6 +398,18 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
     // yet; refused before any command.
     if (this._conditions) this._assertConditionsAlone();
     const scan = () => (this._conditions ? this._scanUnderConditionsCy() : this._scan());
+    // .failGate(): the rules to leave out, worked out in Node by the plugin
+    // from the scan's options; without the plugin, every rule runs.
+    const gated = () => {
+      this._failGateList = null;
+      if (!this._failGate || !pluginRegistered()) return scan();
+      return cy
+        .task(FAIL_GATE_TASK, { engineOptions: this._optionsForNode(), packs: this._packSpecs || [] }, { log: false })
+        .then((list) => {
+          this._failGateList = Array.isArray(list) ? list : null;
+          return scan();
+        });
+    };
     // withPacks() names modules; the plugin (src/plugin.js) prepares them in
     // Node and returns the script that registers them, before the scan.
     if (this._packSpecs && this._packSpecs.length) {
@@ -404,10 +417,34 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
         .task(TASK, { packs: this._packSpecs }, { log: false })
         .then((prepared) => {
           this._preparedPacks = prepared;
-          return scan();
+          return gated();
         });
     }
-    return scan();
+    return gated();
+  }
+
+  /**
+   * binding-base's source of core's rule outcomes for failGate(): here, the
+   * list the plugin worked out in Node for this scan. A browser bundle
+   * can't require core's module for a project that may run an older core.
+   */
+  _ruleOutcomes() {
+    const list = this._failGateList;
+    return list ? { rulesWithoutFailOutcome: () => list.slice() } : null;
+  }
+
+  /** The scan's engine options as a task sends them to Node: custom rules' functions as their source. */
+  _optionsForNode() {
+    const { engineOptions } = this._buildEngineArgs();
+    if (Array.isArray(engineOptions.customRules)) {
+      engineOptions.customRules = engineOptions.customRules.map((rule) => {
+        const sent = { ...rule };
+        if (typeof rule.runInPage === 'function') sent.runInPage = toReconstructableSource(rule.runInPage);
+        if (typeof rule.applicability === 'function') sent.applicability = toReconstructableSource(rule.applicability);
+        return sent;
+      });
+    }
+    return engineOptions;
   }
 
   /**
@@ -540,18 +577,22 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
   }
 
   _planned(kind) {
-    const { runOnly, engineOptions } = this._buildEngineArgs();
     // A task's argument crosses into Node as JSON, so a custom rule's live
-    // functions go as their source, which core rebuilds.
-    if (Array.isArray(engineOptions.customRules)) {
-      engineOptions.customRules = engineOptions.customRules.map((rule) => {
-        const sent = { ...rule };
-        if (typeof rule.runInPage === 'function') sent.runInPage = toReconstructableSource(rule.runInPage);
-        if (typeof rule.applicability === 'function') sent.applicability = toReconstructableSource(rule.applicability);
-        return sent;
+    // functions go as their source, which core rebuilds. With .failGate(),
+    // the list it leaves out first, as analyze() does.
+    const plan = () => {
+      const { runOnly } = this._buildEngineArgs();
+      const engineOptions = this._optionsForNode();
+      return cy.task(PLANNED_TASK, { kind, runOnly, engineOptions, packs: this._packSpecs || [] }, { log: false });
+    };
+    this._failGateList = null;
+    if (!this._failGate || !pluginRegistered()) return plan();
+    return cy
+      .task(FAIL_GATE_TASK, { engineOptions: this._optionsForNode(), packs: this._packSpecs || [] }, { log: false })
+      .then((list) => {
+        this._failGateList = Array.isArray(list) ? list : null;
+        return plan();
       });
-    }
-    return cy.task(PLANNED_TASK, { kind, runOnly, engineOptions, packs: this._packSpecs || [] }, { log: false });
   }
 
   /** The packs' script the plugin returned for this scan, or null. */

@@ -1178,4 +1178,35 @@ describe('@surea11y/core 1.14: steps for questions, the listener and live-region
     expect(formatFailures(result)).to.match(/was judged without seeing the listeners .*installListenerHook\(\)/);
     expect(formatFailures(result, { hookReasonCodes: {} })).not.to.include('installListenerHook');
   });
+
+  describe('failGate()', () => {
+    const fails = (results) => results.checksResults.filter((r) => r.outcome === 'fail').map((r) => [r.ruleId, r.occurrences.length]).sort();
+
+    it('gives the same fails as a full scan, with fewer rules run, the list worked out by the plugin', () => {
+      cy.task('surea11y:failGate', { engineOptions: {}, packs: [] }).then((list) => {
+        if (!list) return; // core before 1.19: nothing to compare
+        cy.visit('cypress/fixtures/basic.html');
+        let full;
+        new A11yCoreBuilder().analyze().then((results) => { full = results; });
+        new A11yCoreBuilder().failGate().analyze().then((gated) => {
+          expect(fails(gated)).to.deep.equal(fails(full));
+          expect(fails(full)).to.have.length.greaterThan(0);
+          expect(gated.checksResults.length).to.be.lessThan(full.checksResults.length);
+        });
+      });
+    });
+
+    it('plannedChecks() lists what a failGate() scan runs', () => {
+      cy.task('surea11y:failGate', { engineOptions: {}, packs: [] }).then((list) => {
+        if (!list) return;
+        let all;
+        new A11yCoreBuilder().plannedChecks().then((checks) => { all = checks.map((c) => c.ruleId); });
+        new A11yCoreBuilder().failGate().plannedChecks().then((checks) => {
+          const gated = checks.map((c) => c.ruleId);
+          expect(gated.length).to.be.lessThan(all.length);
+          expect(gated.some((id) => list.includes(id))).to.equal(false);
+        });
+      });
+    });
+  });
 });

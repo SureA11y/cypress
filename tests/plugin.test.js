@@ -31,10 +31,11 @@ test('plugin: the planned task lists the rules and criteria a selection gives, w
 
 test('plugin: registers its tasks under their names', () => {
   const registered = tasks();
-  assert.deepStrictEqual(Object.keys(registered).sort(), ['surea11y:howToCheck', 'surea11y:packScript', 'surea11y:planned']);
+  assert.deepStrictEqual(Object.keys(registered).sort(), ['surea11y:failGate', 'surea11y:howToCheck', 'surea11y:packScript', 'surea11y:planned']);
   assert.strictEqual(surea11yPlugin.TASK, 'surea11y:packScript');
   assert.strictEqual(surea11yPlugin.PLANNED_TASK, 'surea11y:planned');
   assert.strictEqual(surea11yPlugin.HOW_TO_CHECK_TASK, 'surea11y:howToCheck');
+  assert.strictEqual(surea11yPlugin.FAIL_GATE_TASK, 'surea11y:failGate');
 });
 
 test('plugin: returns the config with its key, in expose where Cypress has it and in env before', () => {
@@ -66,4 +67,31 @@ test('plugin: the steps task gives each question its howToCheck, and leaves the 
   assert.strictEqual(typeof how.failWhen, 'string');
   assert.strictEqual(sent[0].checksResults[0].occurrences[0].howToCheck, undefined, 'what was sent is not changed');
   assert.deepStrictEqual(howToCheck({ results: [], packs: [] }), []);
+});
+
+const ruleOutcomes = (() => {
+  try {
+    return require('@surea11y/core/rule-outcomes');
+  } catch {
+    return null;
+  }
+})();
+const skipOutcomes = ruleOutcomes ? false : 'needs @surea11y/core 1.19 or later';
+
+test('plugin: the failGate task lists the rules core documents as never failing, less those a pack or custom rule changes', { skip: skipOutcomes }, () => {
+  const failGate = tasks()[surea11yPlugin.FAIL_GATE_TASK];
+  assert.strictEqual(surea11yPlugin.FAIL_GATE_TASK, 'surea11y:failGate');
+  const plain = failGate({ engineOptions: {}, packs: [] });
+  assert.deepStrictEqual(plain, ruleOutcomes.rulesWithoutFailOutcome({}));
+  assert.ok(plain.length > 0);
+
+  const listed = plain[0];
+  const custom = failGate({ engineOptions: { customRules: [{ id: listed, meta: { title: 'Mine' }, runInPage: 'function () { return { outcome: "pass", occurrences: [] }; }' }] }, packs: [] });
+  assert.ok(!custom.includes(listed));
+  assert.deepStrictEqual(failGate({ engineOptions: {}, packs: ['./cypress/fixtures/acme-pack.js'] }), ruleOutcomes.rulesWithoutFailOutcome({ packs: [require('../cypress/fixtures/acme-pack.js')] }));
+});
+
+test('plugin: the failGate task gives null for packs named only by string, so the scan runs every rule', () => {
+  const failGate = tasks()[surea11yPlugin.FAIL_GATE_TASK];
+  assert.strictEqual(failGate({ engineOptions: { packs: ['@acme/pack@1.0.0'] }, packs: [] }), null);
 });

@@ -28,6 +28,7 @@ const path = require('path');
 const TASK = 'surea11y:packScript';
 const PLANNED_TASK = 'surea11y:planned';
 const HOW_TO_CHECK_TASK = 'surea11y:howToCheck';
+const FAIL_GATE_TASK = 'surea11y:failGate';
 const PLUGIN_KEY = 'surea11yPlugin';
 
 function surea11yPlugin(on, config) {
@@ -48,6 +49,24 @@ function surea11yPlugin(on, config) {
         script: packScript(loaded),
         names: loaded.map((p) => `${p.name}@${p.version}`)
       };
+    },
+    // The built-in rules a .failGate() scan leaves out (core 1.19's
+    // rule-outcomes), worked out from the scan's options with the packs as
+    // objects, so the rules a pack or custom rule changes are kept. null
+    // with an older core, or with packs named only by string in options(),
+    // which can't be read here: the scan then runs every rule.
+    [FAIL_GATE_TASK]({ engineOptions, packs }) {
+      let outcomes;
+      try {
+        outcomes = require('@surea11y/core/rule-outcomes');
+      } catch {
+        return null;
+      }
+      if (!outcomes || typeof outcomes.rulesWithoutFailOutcome !== 'function') return null;
+      const options = { ...(engineOptions || {}) };
+      if (Array.isArray(options.packs) && options.packs.length) return null;
+      if (packs && packs.length) options.packs = loadPacks(packs);
+      return outcomes.rulesWithoutFailOutcome(options);
     },
     // What a scan will run ('checks') or report ('criteria'), from core's
     // catalog, with the builder's selection and options. Packs, named by
@@ -87,4 +106,5 @@ module.exports = surea11yPlugin;
 module.exports.TASK = TASK;
 module.exports.PLANNED_TASK = PLANNED_TASK;
 module.exports.HOW_TO_CHECK_TASK = HOW_TO_CHECK_TASK;
+module.exports.FAIL_GATE_TASK = FAIL_GATE_TASK;
 module.exports.PLUGIN_KEY = PLUGIN_KEY;

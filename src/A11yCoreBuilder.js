@@ -73,6 +73,23 @@ function readTimeBudget(value) {
 // as no budget, so a budget spent is passed as one that ends at once.
 const MIN_BUDGET_MS = 0.001;
 
+// The engine compiled once per document and kept, as the other bindings keep
+// it in the page: its source is megabytes, and each call starts from nothing.
+// Keyed by document: cy.visit() keeps the window object, not the realm the
+// engine was compiled in.
+const enginesByDocument = new WeakMap();
+let engineSource = null;
+function engineIn(win) {
+  const doc = win.document;
+  let engine = enginesByDocument.get(doc);
+  if (!engine) {
+    if (engineSource === null) engineSource = '(' + runa11yCoreInPage.toString() + ')';
+    engine = win.eval(engineSource);
+    enginesByDocument.set(doc, engine);
+  }
+  return engine;
+}
+
 // binding-base's in-page screenshots step, run in a window of the app: the
 // spec reaches it directly, so it runs there from its source, as the scan
 // does (see _runInWindow()), with no serialization in between.
@@ -1070,8 +1087,7 @@ class A11yCoreBuilder extends A11yCoreBuilderBase {
     // them in engineOptions.packs.
     const packScript = this._packScript();
     if (packScript) win.eval(packScript);
-    const reconstructed = win.eval('(' + runa11yCoreInPage.toString() + ')');
-    const result = reconstructed(url, contextSelector, engineOptions, runOnly);
+    const result = engineIn(win)(url, contextSelector, engineOptions, runOnly);
     return this._elementRef ? this._attachElementRefs(win, result) : result;
   }
 

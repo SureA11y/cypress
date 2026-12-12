@@ -161,16 +161,18 @@ new A11yCoreBuilder().analyze().then((results) => {
 A bare length/equality assertion alone gets you a *working* gate, but the failure message is a raw, deeply-nested object diff. `formatFailures(results)` turns that into a short, scannable block (one entry per occurrence, numbered, with rule ID/severity/location/hint) that you hand to Chai's own failure-message parameter, as above. Each occurrence is read by its own outcome, and the list follows the order a review takes: failures first, then the [questions](#findings-that-need-review-leans-and-how-to-check) that likely fail, those that likely pass, and those only a person can answer. Given the whole result, it then lists what the scan left out and ends with the `@surea11y/core` release that produced the result, for a bug report to quote. A real failure then prints:
 
 ```
-AssertionError: 1) button-name-present (serious): This button has no accessible name.
+AssertionError: 1) button-name-present (critical): This button has no accessible name.
    at #main > button
    Give the button visible text, or name it with aria-label, so screen reader users know what it does.
+   Severity critical: The button has no name, so a screen reader user can't tell what it does before pressing it, and speech input users can't call it by name.
 2) img-alt-present (serious): This <img> has no alt attribute.
    at #main > img
    Add an alt attribute that says what the image shows, or alt="" if the image is purely decorative.
+   Severity serious: A screen reader user gets no text for what the image shows, so its content is lost to them unless nearby text says the same.
 
 Part of the scan scope was not scanned: no element matched "#sidebar".
 
-Scanned with @surea11y/core 1.12.0.: expected 2 to equal 0
+Scanned with @surea11y/core 1.20.0.: expected 2 to equal 0
 ```
 
 Before the version line, it also prints the result's notes (`getScanNotes()`), such as a page shown in forced colors, or findings the listener or live-region hook would have decided. Like `getScanNotes()`, it reads core's `HOOK_REASON_CODES` from `@surea11y/core/how-to-check` in the spec's bundle; pass `{ hookReasonCodes }` to use others.
@@ -186,7 +188,7 @@ Deliberately a plain function, not a custom Cypress/Chai assertion — no depend
 Every `.analyze()` call also writes straight to the Cypress Command Log, with no opt-in needed: one entry per fail/cantTell rule, plus a trailing summary, and one entry per thing the scan left out, e.g.
 
 ```
-surea11y error!  button-name-present (serious): on 1 Node
+surea11y error!  button-name-present (critical): on 1 Node
 surea11y error!  img-alt-present (serious): on 1 Node
 surea11y violation summary   2 accessibility issues were detected
 surea11y scan gap   Part of the scan scope was not scanned: no element matched "#sidebar".
@@ -347,9 +349,10 @@ That config tells the spec the plugin is there (a spec can't ask whether a task 
 `formatFailures()` shows both: each question says beside its severity whether it likely fails, likely passes or needs review, then why, the caution, and with `{ howToCheck: true }` the steps:
 
 ```
-2) heading-order (minor, likely fails): This heading jumps from level 1 to level 3, skipping a level.
+2) heading-order (moderate, likely fails): This level-3 heading "Skipped" follows the level-1 heading "Hi", skipping a level.
    at html > body > main > h3
    Go down one level at a time, so an <h2> is followed by an <h3> rather than an <h4>, and the outline of the page stays easy to follow.
+   Severity moderate: A screen reader user moving by headings may think a section is missing or misread how the sections nest, though the content can still be read.
    Why it likely fails: The heading skips a level after the one before it.
    How to check:
      1. Find the heading the report names and note its level and the previous heading's level (from the report or the Accessibility pane).

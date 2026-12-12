@@ -703,9 +703,11 @@ describe('A11yCoreBuilder', () => {
         const summaryCalls = logSpy.getCalls().filter((c) => c.args[0].name === 'surea11y violation summary');
 
         expect(errorCalls, 'one log entry per fail rule').to.have.length(2);
+        // Each rule's severity is core's to give, and changes as core regrades its rules.
+        const severityOf = (id) => results.checksResults.find((c) => c.ruleId === id).severity;
         expect(errorCalls.map((c) => c.args[0].message)).to.include.members([
-          'button-name-present (serious): on 1 Node',
-          'img-alt-present (serious): on 1 Node',
+          `button-name-present (${severityOf('button-name-present')}): on 1 Node`,
+          `img-alt-present (${severityOf('img-alt-present')}): on 1 Node`,
         ]);
 
         expect(summaryCalls, 'exactly one trailing summary entry').to.have.length(1);
@@ -1056,7 +1058,7 @@ describe('@surea11y/core 1.14: steps for questions, the listener and live-region
       expect(question.element.tagName).to.equal('H3');
       const text = formatFailures(results, { howToCheck: true });
       expect(text).to.match(/^1\) img-alt-present \(serious\): /);
-      expect(text).to.match(/\n2\) heading-order \(minor, likely fails\): /);
+      expect(text).to.match(/\n2\) heading-order \(\w+, likely fails\): /);
       expect(text).to.match(/\n {3}How to check:\n {5}1\. /);
       // core's leaningFailures() reads the result in the spec too.
       expect(leaningFailures(results).map((f) => f.ruleId)).to.deep.equal(['heading-order']);

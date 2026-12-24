@@ -1049,20 +1049,19 @@ describe('@surea11y/core 1.14: steps for questions, the listener and live-region
 
   it('a question says how to answer it, through the plugin, and formatFailures() lists it after the failures', () => {
     cy.visit(QUESTION);
-    new A11yCoreBuilder().withRules(['heading-order', 'img-alt-present']).elementRef(true).analyze().then((results) => {
-      const [question] = results.checksResults.find((r) => r.ruleId === 'heading-order').occurrences;
+    new A11yCoreBuilder().withRules(['heading-quality', 'img-alt-present']).elementRef(true).analyze().then((results) => {
+      const [question] = results.checksResults.find((r) => r.ruleId === 'heading-quality').occurrences;
       expect(question.lean.toward).to.equal('fail');
       expect(question.howToCheck.steps, 'the steps the in-page engine leaves out are added').not.to.be.empty;
       expect(question.howToCheck.passWhen).to.be.a('string');
       // The occurrence keeps its live element: only a copy went to Node.
-      expect(question.element.tagName).to.equal('H3');
+      expect(question.element.tagName).to.equal('H2');
       const text = formatFailures(results, { howToCheck: true });
       expect(text).to.match(/^1\) img-alt-present \(serious\): /);
-      expect(text).to.match(/\n2\) heading-order \(\w+, likely fails\): /);
+      expect(text).to.match(/\n2\) heading-quality \(\w+, likely fails\): /);
       expect(text).to.match(/\n {3}How to check:\n {5}1\. /);
       // core's leaningFailures() reads the result in the spec too.
-      expect(leaningFailures(results).map((f) => f.ruleId)).to.deep.equal(['heading-order']);
-      expect(leaningFailures(results, { wcagOnly: true })).to.deep.equal([]);
+      expect(leaningFailures(results).map((f) => f.ruleId)).to.deep.equal(['heading-quality']);
     });
   });
 
@@ -1084,7 +1083,7 @@ describe('@surea11y/core 1.14: steps for questions, the listener and live-region
     cy.stub(Cypress, name).callThrough().withArgs('surea11yPlugin').returns(undefined);
     cy.spy(Cypress, 'log').log(false).as('log');
     cy.visit(QUESTION);
-    new A11yCoreBuilder().withRules('heading-order').analyze().then((results) => {
+    new A11yCoreBuilder().withRules('heading-quality').analyze().then((results) => {
       const [question] = results.checksResults[0].occurrences;
       expect(question.lean.toward).to.equal('fail');
       expect(question.howToCheck).to.equal(undefined);

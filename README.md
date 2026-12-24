@@ -332,7 +332,7 @@ Each picture is a `cy.screenshot({ capture: 'viewport', clip })` of the element'
 
 A `cantTell` is a question for a person: the engine couldn't prove the answer from the page. With `@surea11y/core` 1.14, a question says more:
 
-- **Which way it leans.** Where the page's evidence points one way, the occurrence has a `lean`: `toward` (`'fail'` or `'pass'`), `why`, and sometimes a `caution` saying what could make it wrong. A skipped heading level leans fail; `aria-checked` on a native checkbox leans pass. A lean counted against the W3C ACT test cases on five cases or more also says how often it was right (`measured`). The outcome stays `cantTell` either way. See core's [`LEANS.md`](https://github.com/SureA11y/core/blob/main/docs/LEANS.md).
+- **Which way it leans.** Where the page's evidence points one way, the occurrence has a `lean`: `toward` (`'fail'` or `'pass'`), `why`, and sometimes a `caution` saying what could make it wrong. A heading that only says "Heading" leans fail; `aria-checked` on a native checkbox leans pass. A lean counted against the W3C ACT test cases on five cases or more also says how often it was right (`measured`). The outcome stays `cantTell` either way. See core's [`LEANS.md`](https://github.com/SureA11y/core/blob/main/docs/LEANS.md).
 - **How to check it.** Each question of a core rule carries `howToCheck`: `steps` starting from the element it names, and what a person sees if it passes (`passWhen`) or fails (`failWhen`), in the scan's locale. The engine in the page leaves them out, and core reads them from its files in Node, so `.analyze()` asks [`@surea11y/cypress/plugin`](#scanning-with-packs-standards-checklists-and-your-own-rules) for them, through `cy.task`, after the scan, with the steps of your packs' rules too.
 
 The steps need the plugin registered in `setupNodeEvents`, **and the config it returns returned from there**:
@@ -349,13 +349,14 @@ That config tells the spec the plugin is there (a spec can't ask whether a task 
 `formatFailures()` shows both: each question says beside its severity whether it likely fails, likely passes or needs review, then why, the caution, and with `{ howToCheck: true }` the steps:
 
 ```
-2) heading-order (moderate, likely fails): This level-3 heading "Skipped" follows the level-1 heading "Hi", skipping a level.
-   at html > body > main > h3
-   Go down one level at a time, so an <h2> is followed by an <h3> rather than an <h4>, and the outline of the page stays easy to follow.
-   Severity moderate: A screen reader user moving by headings may think a section is missing or misread how the sections nest, though the content can still be read.
-   Why it likely fails: The heading skips a level after the one before it.
+2) heading-quality (moderate, likely fails): This heading's accessible name ("Heading") is a placeholder rather than a description of the content it introduces.
+   at html > body > main > h2
+   Rewrite the heading so it names the topic or purpose of the content that follows it.
+   Severity moderate: Screen reader users moving by headings can't tell what the section holds from its heading, and must read into it to find out.
+   Why it likely fails: The heading is text a template leaves in place, which describes no content.
+   Caution: A design-system or documentation page can show such a heading as a sample.
    How to check:
-     1. Find the heading the report names and note its level and the previous heading's level (from the report or the Accessibility pane).
+     1. Find the heading the report names and read its text.
      ...
 ```
 
@@ -633,6 +634,15 @@ new A11yCoreBuilder().fetchStyleSheets(false).analyze();
 Every occurrence already carries `selector` and (with `.elementRef(true)`, above) a live `Element`. It also carries `structuralPath` — a sibling-index path from the document root down to the flagged element (e.g. `[1, 0, 2]`) — a more robust identity than a selector string alone, since it survives some DOM changes a selector wouldn't. No opt-in needed.
 
 An occurrence inside a shadow tree also carries `shadowHostSelectors`: the selectors of the shadow hosts leading to it, outermost first, each resolved in the tree that holds it. Its `selector` then holds only inside the last host's shadow root, so `document.querySelector(selector)` finds another element or none, and its `structuralPath` is `null`. `.elementRef(true)`, the Command Log and `formatFailures()` all follow the hosts (`@surea11y/core` 1.10.0 and later). See [`OUTPUT_SCHEMA.md`](https://github.com/SureA11y/core/blob/main/docs/OUTPUT_SCHEMA.md) for the full field description.
+
+## What changes with `@surea11y/core` 1.21
+
+With `@surea11y/core` 1.21.0, what a scan through this binding shows differently from 1.20 (core's [`CHANGELOG.md`](https://github.com/SureA11y/core/blob/main/CHANGELOG.md) has the full list):
+
+- **Best practices are optional.** A scan that selects no rules no longer runs the rules that map to no WCAG criterion, such as `region`, `heading-order` and `empty-heading`. To run them, call `.withBestPractices()`: on its own it runs only those, and beside `.withWcag()` it adds them to the target.
+- **18 best-practice rules now fail** what they used to ask about, such as a skipped heading level or a page with no main landmark. If you run the best practices and gate on failures, expect new ones.
+- **A new question.** `link-line-contrast` (1.4.11) asks about a link that only a faint underline or border sets apart from the text around it.
+- **Text on a simple gradient is measured**, so some contrast questions become passes or failures.
 
 ## What changes with `@surea11y/core` 1.16 to 1.18
 
